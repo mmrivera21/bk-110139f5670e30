@@ -1,0 +1,11 @@
+{
+  "version": "1.1.0",
+  "sha256": "b42c86e5a40f6f91b3402b48bec602a4815fe627ccb98fc82f8cda86c22dbd78",
+  "size": 65590,
+  "notes": "1.1.0: phone/PWA dashboard, Kronos confirmation (optional), supply/demand zones, auto-update",
+  "released": "2026-12-12 03:04",
+  "zip_urls": [
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.1.0.zip",
+    "https://drive.google.com/uc?export=download&id=1y3SODjJ-zDce-xKdZEF1LIRSvMm56dku"
+  ]
+}

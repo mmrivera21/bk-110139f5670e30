@@ -1,7 +1,7 @@
 /* Bucko Phone - runs entirely in the browser. Public market data only, no keys, no accounts. */
 (function () {
 'use strict';
-var E = window.BuckoEngine;
+var E = window.BuckoEngine, VERSION = '1.0.1';
 var SYMS = { BTC: { bin: 'BTCUSDT', cb: 'BTC-USD', kr: 'XBTUSD' }, ETH: { bin: 'ETHUSDT', cb: 'ETH-USD', kr: 'ETHUSD' }, SOL: { bin: 'SOLUSDT', cb: 'SOL-USD', kr: 'SOLUSD' } };
 var TFM = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000 };
 var BINHOSTS = [['Binance (global mirror)', 'https://data-api.binance.vision'], ['Binance.US', 'https://api.binance.us']];
@@ -183,5 +183,10 @@ loadRead(); loadOracle();
 setInterval(function () { if (!document.hidden) loadOracle(); }, 6000);
 setInterval(function () { if (!document.hidden) loadRead(); }, 20000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadOracle(); loadRead(); } });
-if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(function () {});
+var f = document.getElementById('foot'); if (f) f.textContent = 'Bucko Phone v' + VERSION + ' \u00b7 updates itself: this page always loads the newest version when you are online';
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('sw.js').then(function (reg) { reg.update(); }).catch(function () {});
+  var reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', function () { if (reloaded) return; reloaded = true; if (window.__hadController) location.reload(); });
+  window.__hadController = !!navigator.serviceWorker.controller;
+}
 })();
