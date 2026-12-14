@@ -1,8 +1,8 @@
-/* Bucko Phone - runs entirely in the browser. Public market data only, no keys, no accounts. */
+/* Marco phone app (formerly Bucko Phone) - runs entirely in the browser. Public market data only, no keys, no accounts, no trades. */
 (function () {
 'use strict';
-var E = window.BuckoEngine, VERSION = '1.0.1';
-var SYMS = { BTC: { bin: 'BTCUSDT', cb: 'BTC-USD', kr: 'XBTUSD' }, ETH: { bin: 'ETHUSDT', cb: 'ETH-USD', kr: 'ETHUSD' }, SOL: { bin: 'SOLUSDT', cb: 'SOL-USD', kr: 'SOLUSD' } };
+var E = window.MarcoEngine || window.BuckoEngine, VERSION = '1.2.0';
+var SYMS = { BTC: { bin: 'BTCUSDT', cb: 'BTC-USD', kr: 'XBTUSD', st: 'BTC.X' }, SPY: { stock: true, cnbc: 'SPY', st: 'SPY' }, QQQ: { stock: true, cnbc: 'QQQ', st: 'QQQ' } };
 var TFM = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000 };
 var BINHOSTS = [['Binance (global mirror)', 'https://data-api.binance.vision'], ['Binance.US', 'https://api.binance.us']];
 var CB = 'https://api.exchange.coinbase.com', KR = 'https://api.kraken.com';
@@ -32,8 +32,33 @@ function krBars(sym, tf) {
     return { source: 'Kraken', real: false, bars: j.result[key].map(function (k) { return est(+k[1], +k[2], +k[3], +k[4], +k[6], k[0] * 1000); }) };
   });
 }
+/* ---------- stocks: CNBC public chart feed (sends CORS headers, no key). Yahoo blocks browsers. ---------- */
+var ETF = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false, weekday: 'short', hour: '2-digit', minute: '2-digit' });
+function etParts(t) { var o = {}; ETF.formatToParts(new Date(t)).forEach(function (p) { o[p.type] = p.value; }); return { wd: o.weekday, min: (+o.hour % 24) * 60 + (+o.minute) }; }
+function inRegular(t) { var e = etParts(t); return ['Sat', 'Sun'].indexOf(e.wd) < 0 && e.min >= 570 && e.min < 960; }
+function aggregate(bars, ms) { var out = [], cur = null; bars.forEach(function (b) { var k = Math.floor(b.t / ms) * ms;
+  if (!cur || cur.t !== k) { if (cur) out.push(cur); cur = { t: k, open: b.open, high: b.high, low: b.low, close: b.close, volume: 0, quote: 0, buy: 0, sell: 0, estimated_flow: true }; }
+  cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; cur.volume += b.volume; cur.quote += b.quote; cur.buy += b.buy; cur.sell += b.sell; });
+  if (cur) out.push(cur); return out; }
+function cnbcBars(sym, tf, all) {
+  var rng = tf === '1m' ? '1D' : '5D';
+  return jget('https://ts-api.cnbc.com/harmony/app/charts/' + rng + '.json?symbol=' + sym.cnbc, 10000).then(function (j) {
+    var rows = (j.barData && j.barData.priceBars) || [];
+    var bars = rows.map(function (k) { return est(+k.open, +k.high, +k.low, +k.close, +k.volume, +k.tradeTimeinMills); }).filter(function (b) { return (all || inRegular(b.t)) && b.high >= b.low; });
+    if (tf === '15m') bars = aggregate(bars, 900000); else if (tf === '1h') bars = aggregate(bars, 3600000);
+    return { source: 'CNBC (regular session, ~15 min delayed may apply)', real: false, bars: bars };
+  });
+}
+function marketStatus(lastBarT) {
+  var now = Date.now(), e = etParts(now), wk = ['Sat', 'Sun'].indexOf(e.wd) < 0, inHours = wk && e.min >= 570 && e.min < 960;
+  var fresh = lastBarT && now - lastBarT < 20 * 60000;
+  if (inHours && fresh) return { open: true, label: 'MARKET OPEN' };
+  if (inHours && !fresh) return { open: false, label: 'MARKET CLOSED (no fresh candles - holiday or data delay)' };
+  return { open: false, label: 'MARKET CLOSED - regular hours 8:30 AM - 3:00 PM CT, Mon-Fri' };
+}
 async function fetchBars(symKey, tf, limit) {
   var sym = SYMS[symKey], tries = [];
+  if (sym.stock) { var r0 = await cnbcBars(sym, tf); if (r0.bars.length < 60) throw new Error('only ' + r0.bars.length + ' regular-session ' + tf + ' candles from CNBC - not enough yet (try 5m/15m, or the PC app)'); return r0; }
   BINHOSTS.forEach(function (h) { tries.push([h[0], function () { return binBars(h[1], h[0], sym.bin, tf, limit); }]); });
   tries.push(['Coinbase', function () { return cbBars(sym, tf); }]);
   tries.push(['Kraken', function () { return krBars(sym, tf); }]);
@@ -100,12 +125,61 @@ function oracleRead(params) {
   });
 }
 
+/* ---------- Kalshi / Polymarket odds (CORS ok for Polymarket; Kalshi is blocked from browsers - show "open on PC") ---------- */
+var GAMMA = 'https://gamma-api.polymarket.com', CLOB = 'https://clob.polymarket.com', MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+function etDate() { var f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }); var o = {}; f.formatToParts(new Date()).forEach(function (p) { o[p.type] = p.value; }); return { y: +o.year, m: +o.month, d: +o.day }; }
+function pmBtc() {
+  var ws = Math.floor(Date.now() / 900000) * 900;
+  return jget(GAMMA + '/events?slug=btc-updown-15m-' + ws).then(function (ev) {
+    if (!ev || !ev.length) return { source: 'Polymarket', status: 'no market' };
+    var e = ev[0], m = e.markets[0], names = JSON.parse(m.outcomes || '["Up","Down"]'), prices = JSON.parse(m.outcomePrices || '[]').map(Number), toks = JSON.parse(m.clobTokenIds || '[]');
+    return Promise.all(toks.map(function (t) { return jget(CLOB + '/midpoint?token_id=' + t, 5000).then(function (x) { return +x.mid; }).catch(function () { return null; }); })).then(function (live) {
+      if (live.every(function (v) { return v != null; })) prices = live;
+      return { source: 'Polymarket', status: 'ok', title: e.title, outcomes: Object.fromEntries(names.map(function (n, i) { return [n, prices[i]]; })), reference_price: (e.eventMetadata || {}).priceToBeat || null, url: 'https://polymarket.com/event/' + e.slug };
+    });
+  }).catch(function (e) { return { source: 'Polymarket', status: 'unavailable', error: e.message }; });
+}
+function pmStock(sym) {
+  var d = etDate(), slug = sym.toLowerCase() + '-up-or-down-on-' + MONTHS[d.m - 1] + '-' + d.d + '-' + d.y;
+  return jget(GAMMA + '/events?slug=' + slug).then(function (ev) {
+    if (!ev || !ev.length) return { source: 'Polymarket', status: 'no market', tried_slug: slug };
+    var e = ev[0], m = e.markets[0], names = JSON.parse(m.outcomes || '["Up","Down"]'), prices = JSON.parse(m.outcomePrices || '[]').map(Number);
+    return { source: 'Polymarket', status: 'ok', title: e.title, outcomes: Object.fromEntries(names.map(function (n, i) { return [n, prices[i]]; })), url: 'https://polymarket.com/event/' + e.slug };
+  }).catch(function (e) { return { source: 'Polymarket', status: 'unavailable', error: e.message }; });
+}
+var KNOTE = { status: 'open on PC', note: 'Kalshi blocks browsers (CORS). Open the PC dashboard for Kalshi odds.' };
+function oddsRead(symKey) {
+  return (symKey === 'BTC' ? pmBtc() : pmStock(symKey)).then(function (pm) { return { symbol: symKey, polymarket: pm, kalshi: KNOTE }; });
+}
+function stocktwits(symKey) {
+  var st = SYMS[symKey].st;
+  return jget('https://api.stocktwits.com/api/2/streams/symbol/' + st + '.json').then(function (d) {
+    var msgs = d.messages || [], bull = 0, bear = 0;
+    msgs.forEach(function (m) { var s = ((m.entities || {}).sentiment || {}).basic; if (s === 'Bullish') bull++; else if (s === 'Bearish') bear++; });
+    var tagged = bull + bear, span = msgs.length > 1 ? (Date.parse(msgs[0].created_at) - Date.parse(msgs[msgs.length - 1].created_at)) / 3600000 : 0;
+    return { source: 'StockTwits (X API needs paid keys)', status: 'ok', messages: msgs.length, bullish: bull, bearish: bear, untagged: msgs.length - tagged, bullish_pct: tagged ? 100 * bull / tagged : null, span_hours: +span.toFixed(2), msgs_per_hour: span > 0 ? +(msgs.length / span).toFixed(1) : null };
+  }).catch(function (e) { return { status: 'unavailable on phone (StockTwits blocks browsers) - see PC dashboard', error: e.message }; });
+}
+function okxPos() {
+  return jget('https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP').then(function (fr) {
+    var out = { status: 'ok', source: 'OKX funding (long/short ratio and OI are blocked from browsers - see PC)', long_short_accounts: null, funding_rate_pct: +(100 * +fr.data[0].fundingRate).toFixed(4), oi_change_1h_pct: null };
+    return jget('https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=BTC&period=5m').then(function (ls) {
+      var r = +ls.data[0][1]; out.long_short_accounts = r; out.long_pct_accounts = +(100 * r / (1 + r)).toFixed(1); out.source = 'OKX'; return out; }).catch(function () { return out; });
+  }).catch(function (e) { return { status: 'unavailable on phone - see PC dashboard', error: e.message }; });
+}
+function sentimentRead(symKey) {
+  return Promise.all([stocktwits(symKey), symKey === 'BTC' ? okxPos() : Promise.resolve({ status: 'n/a' })]).then(function (x) {
+    return { symbol: symKey, is_vote: false, social: x[0], positioning: x[1], put_call: symKey === 'BTC' ? { status: 'n/a' } : { status: 'open on PC', note: 'CBOE put/call is blocked from browsers; open the PC dashboard.' } }; });
+}
+
 /* ---------- chart read for the selected symbol / timeframe ---------- */
 function chartRead(symKey, tf, params) {
   return fetchBars(symKey, tf, 600).then(function (r) {
     var closed = r.bars.slice(0, -1), res = new E.Engine(closed, params).evaluate(closed.length - 1);
     res.bars = closed.slice(-120).map(function (x) { return { t: x.t, open: x.open, high: x.high, low: x.low, close: x.close, buy: x.buy, sell: x.sell }; });
-    res.source = r.source; res.real = r.real; return res;
+    res.source = r.source; res.real = r.real;
+    if (SYMS[symKey].stock) res.market = { market: marketStatus(r.bars[r.bars.length - 1].t) };
+    return res;
   });
 }
 
@@ -114,15 +188,30 @@ function usd(x){var a=Math.abs(x);return(x<0?'-':'')+(a>=1e6?'$'+(a/1e6).toFixed
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function px(v){return v>=1000?v.toFixed(2):v.toFixed(4)}
 function readHtml(r){
- var h='<div class="call '+(r.call=='NO TRADE'?'':r.call)+'">'+(r.call=='LONG'?'LONG / CALL':r.call=='SHORT'?'SHORT / PUT':'NO TRADE')+'</div>';
- if(r.call!='NO TRADE')h+='<div class="sub">Options: buy a <b class="'+r.option+'">'+r.option+'</b> &middot; 15m market: <b class="'+r.up_down+'">'+r.up_down+'</b></div>';
+ var CL=r.market&&!(r.market.market||r.market).open;if(CL){r=Object.assign({},r,{_c:r.call,_o:r.option});}
+ var h=(CL?'<div class="call WAIT">MARKET CLOSED</div><div class="sub muted">Last session read: '+r.call+' (grade '+r.grade+')</div>':'<div class="call '+(r.call=='NO TRADE'?'':r.call)+'">'+(r.call=='LONG'?'LONG / CALL':r.call=='SHORT'?'SHORT / PUT':'NO TRADE')+'</div>');
+ if(CL){}else if(r.call!='NO TRADE')h+='<div class="sub">Options: buy a <b class="'+r.option+'">'+r.option+'</b> &middot; 15m market: <b class="'+r.up_down+'">'+r.up_down+'</b></div>';
  else h+='<div class="sub muted">Leaning '+r.lean+' but not enough to call it</div>';
- h+='<div class="pills"><span class="pill">Grade <b>'+r.grade+'</b></span><span class="pill">'+r.long_hits+'/11 long</span><span class="pill">'+r.short_hits+'/11 short</span><span class="pill">'+r.session+' '+r.session_bias+'</span>'+(r.stop?'<span class="pill">Stop '+px(r.stop)+'</span><span class="pill">Target '+px(r.target)+'</span>':'')+'</div>';
+ h+=mktHtml(r); if(r.liquidity)h+=liqHtml(r); h+='<div class="pills"><span class="pill">Grade <b>'+r.grade+'</b></span><span class="pill">'+r.long_hits+'/'+(r.n_confluences||11)+' long</span><span class="pill">'+r.short_hits+'/'+(r.n_confluences||11)+' short</span><span class="pill">'+r.session+' '+r.session_bias+'</span>'+(r.stop?'<span class="pill">Stop '+px(r.stop)+'</span><span class="pill">Target '+px(r.target)+'</span>':'')+'</div>';
  if(r.next_zone_target)h+='<div class="muted">Next opposing zone near '+px(r.next_zone_target)+' (move may stall)</div>';
  if(r.why_no_trade&&r.why_no_trade.length)h+='<b>Why no trade</b><ul>'+r.why_no_trade.map(function(x){return'<li class="w">'+esc(x)+'</li>'}).join('')+'</ul>';
  if(r.reasons_for.length)h+='<b>For the '+r.lean+'</b><ul>'+r.reasons_for.map(function(x){return'<li class="p">'+esc(x)+'</li>'}).join('')+'</ul>';
  if(r.reasons_against.length)h+='<b>Against</b><ul>'+r.reasons_against.map(function(x){return'<li class="n">'+esc(x)+'</li>'}).join('')+'</ul>';
- if(r.estimated_flow)h+='<div class="muted">Buy/sell volume is estimated for this symbol (no real taker data).</div>';
+ if(r.stock_mode)h+='<div class="muted">Stock mode: no free trade tape, so the 4 buy/sell flow votes are dropped -> '+r.n_confluences+' votes (grades A '+r.grade_thresholds.A+'+ / B '+r.grade_thresholds.B+'+ / C '+r.grade_thresholds.C+'+). Candles: CNBC.</div>';
+ else if(r.estimated_flow)h+='<div class="muted">Buy/sell volume is estimated for this symbol (no real taker data).</div>';
+ return h}
+function mktHtml(r){var m=r.market;if(!m)return'';var st=m.market||m;if(st.open)return'<div class="muted">'+esc(st.label)+'</div>';return'<div class="closed">'+esc(st.label)+'<div class="muted" style="font-weight:400">Read below uses the last closed candles of the previous session - not live.</div></div>'}
+function liqHtml(r){var q=r.liquidity;if(!q||!q.up||!q.down)return q?'<div class="muted">'+esc(q.why)+'</div>':'';var pu=Math.round(q.p_up_first*100);return'<div class="kr"><b>Liquidity magnet</b> &middot; which level first?<br><span class="pos">&#9650; '+px(q.up.price)+'</span> <span class="muted">('+q.up.source+', '+(q.up.pct>=0?'+':'')+q.up.pct.toFixed(2)+'%)</span><br><span class="neg">&#9660; '+px(q.down.price)+'</span> <span class="muted">('+q.down.source+', '+q.down.pct.toFixed(2)+'%)</span><div class="bar"><div style="width:'+pu+'%"></div></div><div class="kv"><span>P(up first) <b>'+pu+'%</b></span><span>P(down first) <b>'+(100-pu)+'%</b></span></div><div class="muted">'+(q.vote>0?'Votes LONG':q.vote<0?'Votes SHORT':'No vote')+' &middot; random-walk odds from distance only</div></div>'}
+function pct(v){return v==null?'-':Math.round(v*100)+'%'}
+function oddsHtml(o){var h='<div class="muted">CROWD ODDS &middot; KALSHI + POLYMARKET &middot; display only</div>',pm=o.polymarket||{},k=o.kalshi||{};
+ h+='<b>Polymarket</b> ';if(pm.status=='ok'){h+='<span class="muted">'+esc(pm.title||'')+'</span><table>'+Object.keys(pm.outcomes).map(function(n){return'<tr><td>'+esc(n)+'</td><td><b class="'+(n=='Up'?'pos':n=='Down'?'neg':'')+'">'+pct(pm.outcomes[n])+'</b></td></tr>'}).join('')+'</table>'+(pm.reference_price?'<div class="kv"><span>Polymarket price to beat</span><b>'+(+pm.reference_price).toFixed(2)+'</b></div>':'')}else h+='<span class="muted">'+esc(pm.status||'no market')+'</span>';
+ h+='<br><b>Kalshi</b> <span class="muted">'+esc(k.note||k.status||'no market')+'</span>';
+ return h+'<div class="muted">Crowd prices from public markets. Not Marco\'s odds; no edge claimed.</div>'}
+function sentHtml(s){var h='<div class="muted">CROWD SENTIMENT &middot; display only, not a vote</div>',so=s.social||{},po=s.positioning||{},pc=s.put_call||{};
+ if(so.status=='ok'){var bp=so.bullish_pct==null?50:so.bullish_pct;h+='<b>'+esc(so.source)+'</b><div class="bar"><div style="width:'+bp+'%"></div></div><div class="kv"><span>'+(so.bullish_pct==null?'-':Math.round(bp)+'% bullish')+' of tagged</span><span>'+so.bullish+' bull &middot; '+so.bearish+' bear &middot; '+so.untagged+' untagged</span></div><div class="kv"><span>Message volume</span><span>'+so.messages+' msgs in '+so.span_hours+'h ('+so.msgs_per_hour+'/h)</span></div>'}else h+='<div class="muted">StockTwits: '+esc(so.status||'unavailable')+'</div>';
+ if(po.status=='ok')h+='<b>Futures</b> <span class="muted">'+esc(po.source)+'</span>'+(po.long_short_accounts!=null?'<div class="kv"><span>Long/short accounts</span><b>'+po.long_short_accounts.toFixed(2)+' ('+po.long_pct_accounts+'% long)</b></div>':'')+'<div class="kv"><span>Funding</span><b>'+po.funding_rate_pct.toFixed(4)+'%</b></div>';
+ else h+='<div class="kv"><span>Futures long/short</span><span class="muted">'+esc(po.status||'n/a')+'</span></div>';
+ if(pc.status&&pc.status!='n/a')h+='<div class="muted">Put/call: '+esc(pc.note||pc.status)+'</div>';
  return h}
 function checksHtml(r){return'<table>'+r.checks.map(function(c){return'<tr><td>'+(c.volume?'<b>VOL</b> ':'')+esc(c.name)+'</td><td class="'+(c.vote>0?'LONG':c.vote<0?'SHORT':'muted')+'">'+(c.vote>0?'LONG':c.vote<0?'SHORT':'-')+'</td><td class="muted">'+esc(c.why)+'</td></tr>'}).join('')+'</table>'}
 function drawChart(r){var B=r.bars;if(!B||!B.length)return'';var W=760,H=300,VH=70;var cnt=window.innerWidth<600?60:110;B=B.slice(-cnt);var n=B.length,cw=W/n;
@@ -158,8 +247,11 @@ function loadRead() {
     $('checks').innerHTML = checksHtml(r); $('src').textContent = 'Data: ' + srcLabel(r.source, r.real) + ' \u00b7 updated ' + stamp(); $('dot').style.color = '#3fb950';
   }).catch(function (e) { $('read').innerHTML = '<div class="err">' + esc(e.message) + '<br><span class="muted">Check your connection (turn off VPN) and tap Refresh.</span></div>'; $('dot').style.color = '#f85149'; }).then(function () { busyRead = false; });
 }
+function loadOdds(){return oddsRead(settings.sym).then(function(o){$('odds').innerHTML=oddsHtml(o)}).catch(function(e){$('odds').innerHTML='<div class="err">Odds: '+esc(e.message)+'</div>'})}
+function loadSent(){return sentimentRead(settings.sym).then(function(o){$('sent').innerHTML=sentHtml(o)}).catch(function(e){$('sent').innerHTML='<div class="err">Sentiment: '+esc(e.message)+'</div>'})}
 function loadOracle() {
   if (busyOr) return; busyOr = true;
+  if (settings.sym !== 'BTC') { busyOr = false; return stockWindow(settings.sym); }
   return oracleRead(params()).then(function (o) {
     var f = o.flow_30s, m = Math.floor(o.seconds_left / 60), s = o.seconds_left % 60, lc = o.lean.split(' ')[0];
     $('oracle').innerHTML = '<div class="muted">ORACLE &middot; BTC 15-MIN UP / DOWN &middot; ' + m + ':' + ('0' + s).slice(-2) + ' left</div>' +
@@ -173,17 +265,32 @@ function loadOracle() {
       '<div class="muted">Pressure: ' + esc(o.pressure_source) + '. Percentages are shares of executed volume, not odds. Price to beat here is this exchange\u2019s window open; Polymarket uses its own reference price.</div>';
   }).catch(function (e) { $('oracle').innerHTML = '<div class="err">Oracle: ' + esc(e.message) + '</div>'; }).then(function () { busyOr = false; });
 }
+function stockWindow(symKey) {
+  return cnbcBars(SYMS[symKey], '1m', true).then(function (r) {
+    var b = r.bars, reg = b.filter(function (x) { return inRegular(x.t); }), st = marketStatus(reg.length ? reg[reg.length - 1].t : 0), now = Date.now(), ws = Math.floor(now / 900000) * 900000, secs = Math.floor((ws + 900000 - now) / 1000);
+    var h = '<div class="muted">' + symKey + ' 15-MIN WINDOW' + (st.open ? ' &middot; ' + Math.floor(secs / 60) + ':' + ('0' + secs % 60).slice(-2) + ' left' : '') + '</div>';
+    var last = b.length ? b[b.length - 1].close : null, first = reg.filter(function (x) { return x.t >= ws; })[0];
+    if (!st.open || !first) h += '<div class="call WAIT">CLOSED</div><div class="closed">' + esc(st.label) + '</div><div class="kv"><span>Last price</span><b>' + (last ? last.toFixed(2) : '-') + '</b></div>';
+    else { var d = last - first.open; h += '<div class="call ' + (d > 0 ? 'UP' : d < 0 ? 'DOWN' : 'WAIT') + '">' + (d > 0 ? 'ABOVE' : d < 0 ? 'BELOW' : 'AT') + '</div><div class="kv"><span>Price</span><b>' + last.toFixed(2) + '</b></div><div class="kv"><span>Price to beat (15m window open)</span><b>' + first.open.toFixed(2) + ' <span class="' + (d >= 0 ? 'pos' : 'neg') + '">(' + (d >= 0 ? '+' : '') + d.toFixed(2) + ')</span></b></div>'; }
+    h += '<div class="muted">No free trade tape for stocks, so no buy/sell pressure meter. CNBC candles.</div>';
+    $('oracle').innerHTML = h;
+  }).catch(function (e) { $('oracle').innerHTML = '<div class="err">' + symKey + ' window: ' + esc(e.message) + '</div>'; });
+}
 function save() { localStorage.setItem('bp_settings', JSON.stringify(settings)); }
 $('sym').value = settings.sym; $('tf').value = settings.tf; $('grade').value = settings.grade;
-$('sym').onchange = function () { settings.sym = this.value; save(); loadRead(); };
+$('sym').onchange = function () { settings.sym = this.value; save(); loadRead(); loadOracle(); loadOdds(); loadSent(); };
 $('tf').onchange = function () { settings.tf = this.value; save(); loadRead(); };
 $('grade').onchange = function () { settings.grade = this.value; save(); loadRead(); loadOracle(); };
-$('refresh').onclick = function () { loadRead(); loadOracle(); };
-loadRead(); loadOracle();
+$('refresh').onclick = function () { loadRead(); loadOracle(); loadOdds(); loadSent(); };
+if (!SYMS[settings.sym]) settings.sym = 'BTC';
+(function () { var P = new URLSearchParams(location.search); if (P.get('sym') && SYMS[P.get('sym')]) settings.sym = P.get('sym'); if (P.get('tf')) settings.tf = P.get('tf'); $('sym').value = settings.sym; $('tf').value = settings.tf; })();
+loadRead(); loadOracle(); loadOdds(); loadSent();
+setInterval(function () { if (!document.hidden) loadOdds(); }, 15000);
+setInterval(function () { if (!document.hidden) loadSent(); }, 60000);
 setInterval(function () { if (!document.hidden) loadOracle(); }, 6000);
 setInterval(function () { if (!document.hidden) loadRead(); }, 20000);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadOracle(); loadRead(); } });
-var f = document.getElementById('foot'); if (f) f.textContent = 'Bucko Phone v' + VERSION + ' \u00b7 updates itself: this page always loads the newest version when you are online';
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadOracle(); loadRead(); loadOdds(); loadSent(); } });
+var f = document.getElementById('foot'); if (f) f.textContent = 'Marco Phone v' + VERSION + ' \u00b7 updates itself: this page always loads the newest version when you are online';
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('sw.js').then(function (reg) { reg.update(); }).catch(function () {});
   var reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', function () { if (reloaded) return; reloaded = true; if (window.__hadController) location.reload(); });

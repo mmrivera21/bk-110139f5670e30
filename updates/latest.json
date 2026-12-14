@@ -1,11 +1,11 @@
 {
-  "version": "1.1.0",
-  "sha256": "b42c86e5a40f6f91b3402b48bec602a4815fe627ccb98fc82f8cda86c22dbd78",
-  "size": 65590,
-  "notes": "1.1.0: phone/PWA dashboard, Kronos confirmation (optional), supply/demand zones, auto-update",
-  "released": "2026-12-12 03:04",
+  "version": "1.2.0",
+  "sha256": "d1ad227f36ba658aa2bf2d9d73b6661cea5f44710940a3ed265b665ba3f9576a",
+  "size": 111135,
+  "notes": "Marco: SPY/QQQ, Kalshi/Polymarket odds, liquidity factor",
+  "released": "2026-12-14 01:06",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.1.0.zip",
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.2.0.zip",
     "https://drive.google.com/uc?export=download&id=1K0ty0meRPlZiTzC7xW_u7kW-SNwJeVfH"
   ]
 }

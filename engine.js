@@ -1,10 +1,12 @@
-/* Bucko Phone - analysis engine (client-side port of the Python Bucko Clone).
+/* Marco phone - analysis engine (client-side port of the Python Marco app, formerly Bucko Clone).
    Independent re-creation from public descriptions; not Bucko's code. Analysis only, not advice. */
 (function (root) {
   'use strict';
-  var DEF = { minGrade: 'B', minEdge: 2, requireVolume: true, requireBias: false, htfMult: 4, spikeMult: 1.8, stopAtr: 1.0, targetAtr: 1.5 };
+  var DEF = { minGrade: 'B', minEdge: 2, requireVolume: true, requireBias: false, htfMult: 4, spikeMult: 1.8, stopAtr: 1.0, targetAtr: 1.5,
+    liquidity: true, liqThreshold: 0.60, liqPivot: 5, liqLookback: 200, liqMinAtr: 0.25, liqMaxAtr: 10.0 };
   var GRADE_MIN = { A: 7, B: 5, C: 3 };
-  function gradeFor(n) { return n >= 7 ? 'A' : n >= 5 ? 'B' : n >= 3 ? 'C' : '-'; }
+  function gradeMins(N) { N = N || 12; if (N === 11) return { A: 7, B: 5, C: 3 }; var o = {}; Object.keys(GRADE_MIN).forEach(function (k) { o[k] = Math.max(2, Math.ceil(GRADE_MIN[k] * N / 12 - 1e-9)); }); return o; }
+  function gradeFor(n, N) { var g = gradeMins(N); return n >= g.A ? 'A' : n >= g.B ? 'B' : n >= g.C ? 'C' : '-'; }
   function fmtUsd(x) { var a = Math.abs(x), s = a >= 1e6 ? '$' + (a / 1e6).toFixed(1) + 'M' : a >= 1e3 ? '$' + (a / 1e3).toFixed(0) + 'k' : '$' + a.toFixed(0); return (x < 0 ? '-' : '') + s; }
   function f2(x) { return x.toFixed(2); }
   function f2p(x) { return x >= 1000 ? x.toFixed(2) : x.toFixed(4); }
@@ -64,7 +66,45 @@
     return this.zones;
   };
 
-  /* ---------- the 11 confluences + call ---------- */
+  /* ---------- factor 12: liquidity magnet (swing levels + zones; same as the PC backtest proxy) ---------- */
+  function SwingTracker(bars, k, lb) { this.bars = bars; this.k = k; this.lb = lb; this.upto = -1; this.highs = []; this.lows = []; }
+  SwingTracker.prototype.advance = function (i) {
+    var bars = this.bars, k = this.k;
+    for (var j = this.upto + 1; j <= i; j++) {
+      var b = bars[j], lb = this.lb;
+      this.highs = this.highs.filter(function (h) { return b.high <= h[0] && j - h[1] <= lb; });
+      this.lows = this.lows.filter(function (l) { return b.low >= l[0] && j - l[1] <= lb; });
+      var p = j - k;
+      if (p >= k) {
+        var hp = bars[p].high, lp = bars[p].low, mxW = -Infinity, mnW = Infinity, mxL = -Infinity, mnL = Infinity;
+        for (var q = p - k; q <= j; q++) { mxW = Math.max(mxW, bars[q].high); mnW = Math.min(mnW, bars[q].low); if (q < p) { mxL = Math.max(mxL, bars[q].high); mnL = Math.min(mnL, bars[q].low); } }
+        if (hp >= mxW && hp > mxL) this.highs.push([hp, p]);
+        if (lp <= mnW && lp < mnL) this.lows.push([lp, p]);
+      }
+    }
+    this.upto = Math.max(this.upto, i);
+    return [this.highs, this.lows];
+  };
+  function liquidityRead(c, a, p, sw, zones) {
+    var lo = p.liqMinAtr * a, hi = p.liqMaxAtr * a, ups = [], dns = [];
+    sw[0].forEach(function (h) { ups.push([h[0], 'swing high']); });
+    sw[1].forEach(function (l) { dns.push([l[0], 'swing low']); });
+    zones.forEach(function (z) { if (z.tests >= 3) return; if (z.kind === 'supply' && z.bottom > c) ups.push([z.bottom, 'supply zone']); else if (z.kind === 'demand' && z.top < c) dns.push([z.top, 'demand zone']); });
+    ups = ups.filter(function (u) { return u[0] - c >= lo && u[0] - c <= hi; }).sort(function (x, y) { return x[0] - y[0]; });
+    dns = dns.filter(function (d) { return c - d[0] >= lo && c - d[0] <= hi; }).sort(function (x, y) { return y[0] - x[0]; });
+    var res = { enabled: true, threshold: p.liqThreshold, vote: 0, up: null, down: null, p_up_first: null, p_down_first: null, why: '' };
+    function lv(x) { return { price: x[0], distance: Math.abs(x[0] - c), pct: 100 * (x[0] - c) / c, atr: Math.abs(x[0] - c) / a, source: x[1], detail: '' }; }
+    if (ups.length) res.up = lv(ups[0]); if (dns.length) res.down = lv(dns[0]);
+    if (!(ups.length && dns.length)) { res.why = 'liquidity: need a level on both sides'; return res; }
+    var pu = (c - dns[0][0]) / (ups[0][0] - dns[0][0]);
+    res.p_up_first = pu; res.p_down_first = 1 - pu;
+    if (Math.max(pu, 1 - pu) >= p.liqThreshold) res.vote = pu > 0.5 ? 1 : -1;
+    res.why = 'liquidity magnet: ' + ups[0][1] + ' above ' + f2(ups[0][0]) + ' vs ' + dns[0][1] + ' below ' + f2(dns[0][0]) + ' -> P(up first) ' + Math.round(pu * 100) + '% by random walk, ' +
+      (res.vote ? 'closer level is ' + (pu > 0.5 ? 'UP, votes LONG' : 'DOWN, votes SHORT') : 'no vote (needs >= ' + Math.round(p.liqThreshold * 100) + '%)');
+    return res;
+  }
+
+  /* ---------- the 12 confluences + call ---------- */
   function Engine(bars, params) {
     var p = this.p = Object.assign({}, DEF, params || {});
     this.bars = bars;
@@ -75,6 +115,7 @@
     this.volAvg = sma(bars.map(function (b) { return b.quote; }), 20);
     var s = 0; this.cvd = this.delta.map(function (d) { s += d; return s; });
     this.zt = new ZoneTracker(bars, this.atr, this.volAvg);
+    this.sw = new SwingTracker(bars, p.liqPivot, p.liqLookback);
   }
   Engine.prototype.sessionBias = function (i) {
     var bars = this.bars, name = sessionName(bars[i].t), j = i;
@@ -142,18 +183,30 @@
       zwhy = 'between zones (demand ' + (below ? f2(below.bottom) + '-' + f2(below.top) : 'none') + ', supply ' + (above ? f2(above.bottom) + '-' + f2(above.top) : 'none') + ')';
     }
     add('Supply/demand zone + volume', zv, zwhy);
+    var lq = null;
+    if (p.liquidity) { lq = liquidityRead(c, a, p, this.sw.advance(i), zones); add('Liquidity magnet (which level first)', lq.vote, lq.why); }
+    var stock = !!b.estimated_flow && p.stockMode !== false;
+    if (stock) {
+      // stocks: no free trade tape -> drop the 4 buy/sell flow votes, use one vote from real volume + candle direction
+      checks = checks.filter(function (x) { return !x.volume; });
+      var vaS = i ? this.volAvg[i - 1] : b.quote, spk = i > 20 && b.quote >= p.spikeMult * vaS, body = b.close - b.open;
+      checks.unshift({ name: 'Volume spike + candle direction', vote: spk ? (body > 0 ? 1 : body < 0 ? -1 : 0) : 0, volume: true,
+        why: spk ? 'volume ' + (b.quote / Math.max(vaS, 1e-9)).toFixed(1) + 'x average on a ' + (body > 0 ? 'green' : body < 0 ? 'red' : 'flat') + ' candle' : 'no volume spike (' + (b.quote / Math.max(vaS, 1e-9)).toFixed(1) + 'x average)' });
+    }
+    var nconf = checks.length, gmin = gradeMins(nconf);
 
     var longs = checks.filter(function (x) { return x.vote > 0; }).length, shorts = checks.filter(function (x) { return x.vote < 0; }).length;
-    var side = longs > shorts ? 1 : shorts > longs ? -1 : 0, hits = Math.max(longs, shorts), grade = gradeFor(hits);
+    var side = longs > shorts ? 1 : shorts > longs ? -1 : 0, hits = Math.max(longs, shorts), grade = gradeFor(hits, nconf);
     var sb = this.sessionBias(i), sess = sb[0], bias = sb[1];
     var volFor = side ? checks.filter(function (x) { return x.volume && x.vote === side; }).length : 0;
     var volAgainst = side ? checks.some(function (x) { return x.volume && x.vote === -side && (x.name === 'Bar buy/sell volume' || x.name === 'CVD trend (10 bars)'); }) : false;
     var call = 'NO TRADE', why = [];
     if (side === 0) why.push('longs and shorts are tied');
     else {
-      if (hits < GRADE_MIN[p.minGrade]) why.push('only ' + hits + '/11 confluences (needs ' + GRADE_MIN[p.minGrade] + ' for ' + p.minGrade + ' grade)');
+      if (hits < gmin[p.minGrade]) why.push('only ' + hits + '/' + nconf + ' confluences (needs ' + gmin[p.minGrade] + ' for ' + p.minGrade + ' grade)');
       if (Math.abs(longs - shorts) < p.minEdge) why.push('longs ' + longs + ' vs shorts ' + shorts + ' is too close');
-      if (p.requireVolume && (volFor < 2 || volAgainst)) why.push('volume flow does not confirm (' + volFor + '/4 flow checks agree' + (volAgainst ? ', candle delta or CVD disagrees' : '') + ')');
+      if (stock) { if (p.requireVolume && checks.some(function (x) { return x.volume && x.vote === -side; })) why.push('the volume spike is on a candle going the other way'); }
+      else if (p.requireVolume && (volFor < 2 || volAgainst)) why.push('volume flow does not confirm (' + volFor + '/4 flow checks agree' + (volAgainst ? ', candle delta or CVD disagrees' : '') + ')');
       if (p.requireBias && ((side > 0 && bias === 'bearish') || (side < 0 && bias === 'bullish'))) why.push(sess + ' session bias is ' + bias);
       if (!why.length) call = side > 0 ? 'LONG' : 'SHORT';
     }
@@ -161,7 +214,7 @@
       lean: side > 0 ? 'LONG' : side < 0 ? 'SHORT' : 'NONE', grade: grade, long_hits: longs, short_hits: shorts, session: sess, session_bias: bias,
       reasons_for: side ? checks.filter(function (x) { return x.vote === side; }).map(function (x) { return x.why; }) : [],
       reasons_against: side ? checks.filter(function (x) { return x.vote === -side; }).map(function (x) { return x.why; }) : [],
-      why_no_trade: why, checks: checks, zones: zones.map(function (zz) { return zz.dict(this.bars); }, this), atr: a, estimated_flow: !!b.estimated_flow };
+      why_no_trade: why, checks: checks, zones: zones.map(function (zz) { return zz.dict(this.bars); }, this), atr: a, estimated_flow: !!b.estimated_flow, name: 'Marco', n_confluences: nconf, grade_thresholds: gmin, stock_mode: stock, liquidity: lq };
     if (call !== 'NO TRADE') {
       var s = call === 'LONG' ? 1 : -1;
       res.stop = c - s * p.stopAtr * a; res.target = c + s * p.targetAtr * a;
@@ -172,6 +225,6 @@
     return res;
   };
 
-  root.BuckoEngine = { Engine: Engine, fmtUsd: fmtUsd, f2p: f2p, sessionName: sessionName, DEF: DEF };
+  root.BuckoEngine = root.MarcoEngine = { Engine: Engine, gradeMins: gradeMins, fmtUsd: fmtUsd, f2p: f2p, sessionName: sessionName, DEF: DEF };
   if (typeof module !== 'undefined') module.exports = root.BuckoEngine;
 })(typeof window !== 'undefined' ? window : globalThis);

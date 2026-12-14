@@ -1,6 +1,6 @@
 {
-  "name": "Bucko Phone",
-  "short_name": "Bucko",
+  "name": "Marco",
+  "short_name": "Marco",
   "description": "Free volume-flow market read (analysis only)",
   "start_url": "./",
   "scope": "./",
