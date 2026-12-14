@@ -1,7 +1,7 @@
 /* Marco phone app (formerly Bucko Phone) - runs entirely in the browser. Public market data only, no keys, no accounts, no trades. */
 (function () {
 'use strict';
-var E = window.MarcoEngine || window.BuckoEngine, VERSION = '1.3.0';
+var E = window.MarcoEngine || window.BuckoEngine, VERSION = '1.4.3';
 var SYMS = { BTC: { bin: 'BTCUSDT', cb: 'BTC-USD', kr: 'XBTUSD', st: 'BTC.X' }, SPY: { stock: true, cnbc: 'SPY', st: 'SPY' }, QQQ: { stock: true, cnbc: 'QQQ', st: 'QQQ' }, NVDA: { stock: true, cnbc: 'NVDA', st: 'NVDA' } };
 var TFM = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000 };
 var BINHOSTS = [['Binance (global mirror)', 'https://data-api.binance.vision'], ['Binance.US', 'https://api.binance.us']];
@@ -49,11 +49,17 @@ function cnbcBars(sym, tf, all) {
     return { source: 'CNBC (regular session, ~15 min delayed may apply)', real: false, bars: bars };
   });
 }
-function marketStatus(lastBarT) {
+var ETDATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+function marketStatus(lastBarT, barMs) {
+  // 1.4.3: judge freshness by when the last candle ENDS (start + its length), and treat candles from TODAY's session as live even
+  // when the free CNBC feed runs ~15 min behind. Before, 15m/1h candles (stamped at their start) looked 20+ min old mid-session -> false "MARKET CLOSED".
   var now = Date.now(), e = etParts(now), wk = ['Sat', 'Sun'].indexOf(e.wd) < 0, inHours = wk && e.min >= 570 && e.min < 960;
-  var fresh = lastBarT && now - lastBarT < 20 * 60000;
-  if (inHours && fresh) return { open: true, label: 'MARKET OPEN' };
-  if (inHours && !fresh) return { open: false, label: 'MARKET CLOSED (no fresh candles - holiday or data delay)' };
+  var fresh = lastBarT && now - (lastBarT + (barMs || 60000)) < 20 * 60000;
+  var todaySession = lastBarT && ETDATE.format(new Date(lastBarT)) === ETDATE.format(new Date(now)) && inRegular(lastBarT);
+  var justOpened = e.min < 570 + 30; // first 30 min: a delayed feed may still only show the previous session
+  if (inHours && (fresh || todaySession)) return { open: true, label: (now - (lastBarT + (barMs || 60000)) > 5 * 60000) ? 'MARKET OPEN (CNBC data ~15 min delayed)' : 'MARKET OPEN' };
+  if (inHours && justOpened && lastBarT && now - lastBarT < 4 * 86400000) return { open: true, label: 'MARKET OPEN (CNBC data ~15 min delayed)' };
+  if (inHours) return { open: false, label: 'MARKET CLOSED (no fresh candles - holiday or data delay)' };
   return { open: false, label: 'MARKET CLOSED - regular hours 8:30 AM - 3:00 PM CT, Mon-Fri' };
 }
 async function fetchBars(symKey, tf, limit) {
@@ -202,7 +208,7 @@ function chartRead(symKey, tf, params) {
     var closed = r.bars.slice(0, -1), res = new E.Engine(closed, params).evaluate(closed.length - 1);
     res.bars = closed.slice(-120).map(function (x) { return { t: x.t, open: x.open, high: x.high, low: x.low, close: x.close, buy: x.buy, sell: x.sell }; });
     res.source = r.source; res.real = r.real;
-    if (SYMS[symKey].stock) res.market = { market: marketStatus(r.bars[r.bars.length - 1].t) };
+    if (SYMS[symKey].stock) res.market = { market: marketStatus(r.bars[r.bars.length - 1].t, TFM[tf] || 60000) };
     return res;
   });
 }
@@ -331,11 +337,15 @@ function loadOracle() {
 }
 function stockWindow(symKey) {
   return cnbcBars(SYMS[symKey], '1m', true).then(function (r) {
-    var b = r.bars, reg = b.filter(function (x) { return inRegular(x.t); }), st = marketStatus(reg.length ? reg[reg.length - 1].t : 0), now = Date.now(), ws = Math.floor(now / 900000) * 900000, secs = Math.floor((ws + 900000 - now) / 1000);
+    var b = r.bars, reg = b.filter(function (x) { return inRegular(x.t); }), st = marketStatus(reg.length ? reg[reg.length - 1].t : 0, 60000), now = Date.now(), ws = Math.floor(now / 900000) * 900000, secs = Math.floor((ws + 900000 - now) / 1000);
     var h = '<div class="muted">' + symKey + ' 15-MIN WINDOW' + (st.open ? ' &middot; ' + Math.floor(secs / 60) + ':' + ('0' + secs % 60).slice(-2) + ' left' : '') + '</div>';
     var last = b.length ? b[b.length - 1].close : null, first = reg.filter(function (x) { return x.t >= ws; })[0];
-    if (!st.open || !first) h += '<div class="call WAIT">CLOSED</div><div class="closed">' + esc(st.label) + '</div><div class="kv"><span>Last price</span><b>' + (last ? last.toFixed(2) : '-') + '</b></div>';
-    else { var d = last - first.open; h += '<div class="call ' + (d > 0 ? 'UP' : d < 0 ? 'DOWN' : 'WAIT') + '">' + (d > 0 ? 'ABOVE' : d < 0 ? 'BELOW' : 'AT') + '</div><div class="kv"><span>Price</span><b>' + last.toFixed(2) + '</b></div><div class="kv"><span>Price to beat (15m window open)</span><b>' + first.open.toFixed(2) + ' <span class="' + (d >= 0 ? 'pos' : 'neg') + '">(' + (d >= 0 ? '+' : '') + d.toFixed(2) + ')</span></b></div>'; }
+    // 1.4.3: market OPEN but the window's first 1m candle not published yet (feed lag right after a 15m boundary)
+    // -> the window is still open; price to beat ~= close of the last candle before the window. Never show CLOSED while open.
+    if (st.open && !first && reg.length) { var prev = reg.filter(function (x) { return x.t < ws; }); if (prev.length) first = { open: prev[prev.length - 1].close, approx: true }; }
+    if (!st.open) h += '<div class="call WAIT">CLOSED</div><div class="closed">' + esc(st.label) + '</div><div class="kv"><span>Last price</span><b>' + (last ? last.toFixed(2) : '-') + '</b></div>';
+    else if (!first || last == null) h += '<div class="call WAIT">OPEN</div><div class="kv"><span>Price</span><b>' + (last ? last.toFixed(2) : '-') + '</b></div><div class="kv"><span>Price to beat (15m window open)</span><b>waiting for the window\'s first candle</b></div>';
+    else { var d = last - first.open; h += '<div class="call ' + (d > 0 ? 'UP' : d < 0 ? 'DOWN' : 'WAIT') + '">' + (d > 0 ? 'ABOVE' : d < 0 ? 'BELOW' : 'AT') + '</div><div class="kv"><span>Price</span><b>' + last.toFixed(2) + '</b></div><div class="kv"><span>Price to beat (15m window open)</span><b>' + (first.approx ? '~' : '') + first.open.toFixed(2) + ' <span class="' + (d >= 0 ? 'pos' : 'neg') + '">(' + (d >= 0 ? '+' : '') + d.toFixed(2) + ')</span></b></div>'; }
     h += '<div class="muted">No free trade tape for stocks, so no buy/sell pressure meter. CNBC candles.</div>';
     $('oracle').innerHTML = h;
   }).catch(function (e) { $('oracle').innerHTML = '<div class="err">' + symKey + ' window: ' + esc(e.message) + '</div>'; });

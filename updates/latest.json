@@ -1,11 +1,11 @@
 {
-  "version": "1.4.2",
-  "sha256": "9a9bb7694f83bd0f3adf9564ae7c688e7ca9f211a955ad572372e55cc3c46410",
-  "size": 197645,
-  "notes": "Desktop app support: when Marco is started by the Marco desktop app (MARCO_DESKTOP set), the updater restarts it hidden instead of opening the 'Bucko Clone.bat' console window, and the Chrome-based 'Marco Command Center'/'Marco Charts' desktop shortcuts are not recreated. The bat/Chrome path is unchanged. Display only - never trades.",
-  "released": "2026-12-14 08:47",
+  "version": "1.4.3",
+  "sha256": "2f9a32973e2ba22290d7d8954eaf9c5a97c3128e916237e785d4a1368db19bac",
+  "size": 197914,
+  "notes": "Fix: phone PWA showed CLOSED / MARKET CLOSED on NVDA/SPY/QQQ during the regular session (window card when the 15m window's first candle lagged; 15m read when CNBC ran behind). Stocks now stay live while the market is open.",
+  "released": "2026-12-14 10:58",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.2.zip",
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.3.zip",
     "https://drive.google.com/uc?export=download&id=1K0ty0meRPlZiTzC7xW_u7kW-SNwJeVfH"
   ]
 }
