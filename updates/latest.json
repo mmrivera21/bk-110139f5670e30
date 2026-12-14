@@ -1,11 +1,11 @@
 {
-  "version": "1.4.1",
-  "sha256": "da7b29ce255f2ae3d6852938dcdcd44afc0eb1fa63b4f46e5aa8425bc63293e6",
-  "size": 197458,
-  "notes": "Command Center MAIN view: one big TradingView chart with Marco call, price to beat, sentiment (why on click), ripple zone bar, H&S status, alerts and calendar around it; Overlay mode (Lightweight Charts) with price-to-beat / ripple / neckline lines. Fix: sentiment extreme-reading side label. Display only - never trades.",
-  "released": "2026-12-14 08:27",
+  "version": "1.4.2",
+  "sha256": "9a9bb7694f83bd0f3adf9564ae7c688e7ca9f211a955ad572372e55cc3c46410",
+  "size": 197645,
+  "notes": "Desktop app support: when Marco is started by the Marco desktop app (MARCO_DESKTOP set), the updater restarts it hidden instead of opening the 'Bucko Clone.bat' console window, and the Chrome-based 'Marco Command Center'/'Marco Charts' desktop shortcuts are not recreated. The bat/Chrome path is unchanged. Display only - never trades.",
+  "released": "2026-12-14 08:47",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.1.zip",
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.2.zip",
     "https://drive.google.com/uc?export=download&id=1K0ty0meRPlZiTzC7xW_u7kW-SNwJeVfH"
   ]
 }
