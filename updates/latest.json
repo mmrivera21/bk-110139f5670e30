@@ -1,11 +1,11 @@
 {
-  "version": "1.4.0",
-  "sha256": "558f578efc3eb90cfbd286a57ce46e3c92960e664d13f16e69b7ab8c443c839b",
-  "size": 136961,
-  "notes": "Command Center: full-screen data wall (/command) + separate TradingView charts window (/charts), two desktop shortcuts; H&S, ripple, scoreboard and calendar feed. Display only - never trades.",
-  "released": "2026-12-14 07:50",
+  "version": "1.4.1",
+  "sha256": "da7b29ce255f2ae3d6852938dcdcd44afc0eb1fa63b4f46e5aa8425bc63293e6",
+  "size": 197458,
+  "notes": "Command Center MAIN view: one big TradingView chart with Marco call, price to beat, sentiment (why on click), ripple zone bar, H&S status, alerts and calendar around it; Overlay mode (Lightweight Charts) with price-to-beat / ripple / neckline lines. Fix: sentiment extreme-reading side label. Display only - never trades.",
+  "released": "2026-12-14 08:27",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.0.zip",
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.1.zip",
     "https://drive.google.com/uc?export=download&id=1K0ty0meRPlZiTzC7xW_u7kW-SNwJeVfH"
   ]
 }
