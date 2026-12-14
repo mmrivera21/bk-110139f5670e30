@@ -1,11 +1,11 @@
 {
-  "version": "1.3.0",
-  "sha256": "b13b4c93915265ede4230408dc1a471a5e31b5a5ae314cf920a1376946f6c43c",
-  "size": 117690,
-  "notes": "Sentiment consensus: ~30 sources (bank targets/ratings, StockTwits, X, Reddit WSB, AAII, CNN + crypto Fear & Greed, VIX, put/call, credit, OKX/Deribit, Kalshi/Polymarket) become the 13th vote (10th for stocks) with a gauge, per-source chips, breakaway flags and a changes feed. No backtest shows an edge - context only.",
-  "released": "2026-12-14 07:27",
+  "version": "1.4.0",
+  "sha256": "558f578efc3eb90cfbd286a57ce46e3c92960e664d13f16e69b7ab8c443c839b",
+  "size": 136961,
+  "notes": "Command Center: full-screen data wall (/command) + separate TradingView charts window (/charts), two desktop shortcuts; H&S, ripple, scoreboard and calendar feed. Display only - never trades.",
+  "released": "2026-12-14 07:50",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.3.0.zip",
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.0.zip",
     "https://drive.google.com/uc?export=download&id=1K0ty0meRPlZiTzC7xW_u7kW-SNwJeVfH"
   ]
 }
