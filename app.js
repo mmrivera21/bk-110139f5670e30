@@ -1,8 +1,8 @@
 /* Marco phone app (formerly Bucko Phone) - runs entirely in the browser. Public market data only, no keys, no accounts, no trades. */
 (function () {
 'use strict';
-var E = window.MarcoEngine || window.BuckoEngine, VERSION = '1.2.0';
-var SYMS = { BTC: { bin: 'BTCUSDT', cb: 'BTC-USD', kr: 'XBTUSD', st: 'BTC.X' }, SPY: { stock: true, cnbc: 'SPY', st: 'SPY' }, QQQ: { stock: true, cnbc: 'QQQ', st: 'QQQ' } };
+var E = window.MarcoEngine || window.BuckoEngine, VERSION = '1.2.1';
+var SYMS = { BTC: { bin: 'BTCUSDT', cb: 'BTC-USD', kr: 'XBTUSD', st: 'BTC.X' }, SPY: { stock: true, cnbc: 'SPY', st: 'SPY' }, QQQ: { stock: true, cnbc: 'QQQ', st: 'QQQ' }, NVDA: { stock: true, cnbc: 'NVDA', st: 'NVDA' } };
 var TFM = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000 };
 var BINHOSTS = [['Binance (global mirror)', 'https://data-api.binance.vision'], ['Binance.US', 'https://api.binance.us']];
 var CB = 'https://api.exchange.coinbase.com', KR = 'https://api.kraken.com';
@@ -147,9 +147,32 @@ function pmStock(sym) {
     return { source: 'Polymarket', status: 'ok', title: e.title, outcomes: Object.fromEntries(names.map(function (n, i) { return [n, prices[i]]; })), url: 'https://polymarket.com/event/' + e.slug };
   }).catch(function (e) { return { source: 'Polymarket', status: 'unavailable', error: e.message }; });
 }
+function pmEvent(e, kind, upcoming) {
+  var m = e.markets[0], names = JSON.parse(m.outcomes || '["Up","Down"]'), prices = JSON.parse(m.outcomePrices || '[]').map(Number), toks = JSON.parse(m.clobTokenIds || '[]');
+  return Promise.all(toks.map(function (t) { return jget(CLOB + '/midpoint?token_id=' + t, 5000).then(function (x) { return +x.mid; }).catch(function () { return null; }); })).then(function (live) {
+    if (live.length && live.every(function (v) { return v != null; })) prices = live;
+    return { source: 'Polymarket', status: 'ok', kind: kind, upcoming: !!upcoming, title: e.title, outcomes: Object.fromEntries(names.map(function (n, i) { return [n, prices[i]]; })), url: 'https://polymarket.com/event/' + e.slug };
+  });
+}
+function pmStock15m(sym) {
+  var s = sym.toLowerCase(), ws = Math.floor(Date.now() / 900000) * 900;
+  return jget(GAMMA + '/events?slug=' + s + '-updown-15m-' + ws).then(function (ev) {
+    if (ev && ev.length && !ev[0].closed) return pmEvent(ev[0], '15m', false);
+    return jget(GAMMA + '/public-search?q=' + encodeURIComponent(sym + ' up or down') + '&limit_per_type=50&events_status=active').then(function (q) {
+      var nxt = (q.events || []).filter(function (e) { var sl = e.slug || ''; return sl.indexOf(s + '-updown-15m-') === 0 && !e.closed && +sl.split('-').pop() >= ws; })
+        .sort(function (a, b) { return (+a.slug.split('-').pop()) - (+b.slug.split('-').pop()); });
+      if (!nxt.length) return { source: 'Polymarket', status: 'no market' };
+      return pmEvent(nxt[0], '15m', +nxt[0].slug.split('-').pop() > ws);
+    });
+  }).catch(function (e) { return { source: 'Polymarket', status: 'unavailable', error: e.message }; });
+}
 var KNOTE = { status: 'open on PC', note: 'Kalshi blocks browsers (CORS). Open the PC dashboard for Kalshi odds.' };
 function oddsRead(symKey) {
-  return (symKey === 'BTC' ? pmBtc() : pmStock(symKey)).then(function (pm) { return { symbol: symKey, polymarket: pm, kalshi: KNOTE }; });
+  return (symKey === 'BTC' ? pmBtc() : pmStock(symKey)).then(function (pm) {
+    var o = { symbol: symKey, polymarket: pm, kalshi: KNOTE };
+    if (symKey === 'BTC' || !SYMS[symKey].stock) return o;
+    return pmStock15m(symKey).then(function (m15) { if (m15.status === 'ok' || symKey === 'NVDA') o.polymarket_15m = m15; return o; });
+  });
 }
 function stocktwits(symKey) {
   var st = SYMS[symKey].st;
@@ -205,6 +228,7 @@ function liqHtml(r){var q=r.liquidity;if(!q||!q.up||!q.down)return q?'<div class
 function pct(v){return v==null?'-':Math.round(v*100)+'%'}
 function oddsHtml(o){var h='<div class="muted">CROWD ODDS &middot; KALSHI + POLYMARKET &middot; display only</div>',pm=o.polymarket||{},k=o.kalshi||{};
  h+='<b>Polymarket</b> ';if(pm.status=='ok'){h+='<span class="muted">'+esc(pm.title||'')+'</span><table>'+Object.keys(pm.outcomes).map(function(n){return'<tr><td>'+esc(n)+'</td><td><b class="'+(n=='Up'?'pos':n=='Down'?'neg':'')+'">'+pct(pm.outcomes[n])+'</b></td></tr>'}).join('')+'</table>'+(pm.reference_price?'<div class="kv"><span>Polymarket price to beat</span><b>'+(+pm.reference_price).toFixed(2)+'</b></div>':'')}else h+='<span class="muted">'+esc(pm.status||'no market')+'</span>';
+ var p15=o.polymarket_15m;if(p15){h+='<br><b>Polymarket 15m</b> ';if(p15.status=='ok'){h+='<span class="muted">'+(p15.upcoming?'upcoming: ':'')+esc(p15.title||'')+'</span><table>'+Object.keys(p15.outcomes).map(function(n){return'<tr><td>'+esc(n)+'</td><td><b class="'+(n=='Up'?'pos':n=='Down'?'neg':'')+'">'+pct(p15.outcomes[n])+'</b></td></tr>'}).join('')+'</table>'}else h+='<span class="muted">'+esc(p15.status||'no market')+'</span>'}
  h+='<br><b>Kalshi</b> <span class="muted">'+esc(k.note||k.status||'no market')+'</span>';
  return h+'<div class="muted">Crowd prices from public markets. Not Marco\'s odds; no edge claimed.</div>'}
 function sentHtml(s){var h='<div class="muted">CROWD SENTIMENT &middot; display only, not a vote</div>',so=s.social||{},po=s.positioning||{},pc=s.put_call||{};
