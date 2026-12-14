@@ -5,7 +5,7 @@
   var DEF = { minGrade: 'B', minEdge: 2, requireVolume: true, requireBias: false, htfMult: 4, spikeMult: 1.8, stopAtr: 1.0, targetAtr: 1.5,
     liquidity: true, liqThreshold: 0.60, liqPivot: 5, liqLookback: 200, liqMinAtr: 0.25, liqMaxAtr: 10.0 };
   var GRADE_MIN = { A: 7, B: 5, C: 3 };
-  function gradeMins(N) { N = N || 12; if (N === 11) return { A: 7, B: 5, C: 3 }; var o = {}; Object.keys(GRADE_MIN).forEach(function (k) { o[k] = Math.max(2, Math.ceil(GRADE_MIN[k] * N / 12 - 1e-9)); }); return o; }
+  function gradeMins(N) { N = N || 12; if (N === 11) return { A: 7, B: 5, C: 3 }; if (N === 13) return { A: 8, B: 5, C: 3 }; if (N === 10) return { A: 7, B: 4, C: 3 }; var o = {}; Object.keys(GRADE_MIN).forEach(function (k) { o[k] = Math.max(2, Math.ceil(GRADE_MIN[k] * N / 12 - 1e-9)); }); return o; }
   function gradeFor(n, N) { var g = gradeMins(N); return n >= g.A ? 'A' : n >= g.B ? 'B' : n >= g.C ? 'C' : '-'; }
   function fmtUsd(x) { var a = Math.abs(x), s = a >= 1e6 ? '$' + (a / 1e6).toFixed(1) + 'M' : a >= 1e3 ? '$' + (a / 1e3).toFixed(0) + 'k' : '$' + a.toFixed(0); return (x < 0 ? '-' : '') + s; }
   function f2(x) { return x.toFixed(2); }
@@ -185,6 +185,7 @@
     add('Supply/demand zone + volume', zv, zwhy);
     var lq = null;
     if (p.liquidity) { lq = liquidityRead(c, a, p, this.sw.advance(i), zones); add('Liquidity magnet (which level first)', lq.vote, lq.why); }
+    if (p.consensus && i === this.bars.length - 1) add('Sentiment consensus (13th vote)', p.consensus.vote || 0, p.consensus.why || 'sentiment consensus');
     var stock = !!b.estimated_flow && p.stockMode !== false;
     if (stock) {
       // stocks: no free trade tape -> drop the 4 buy/sell flow votes, use one vote from real volume + candle direction

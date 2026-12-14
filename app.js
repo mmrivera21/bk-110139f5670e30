@@ -1,7 +1,7 @@
 /* Marco phone app (formerly Bucko Phone) - runs entirely in the browser. Public market data only, no keys, no accounts, no trades. */
 (function () {
 'use strict';
-var E = window.MarcoEngine || window.BuckoEngine, VERSION = '1.2.1';
+var E = window.MarcoEngine || window.BuckoEngine, VERSION = '1.3.0';
 var SYMS = { BTC: { bin: 'BTCUSDT', cb: 'BTC-USD', kr: 'XBTUSD', st: 'BTC.X' }, SPY: { stock: true, cnbc: 'SPY', st: 'SPY' }, QQQ: { stock: true, cnbc: 'QQQ', st: 'QQQ' }, NVDA: { stock: true, cnbc: 'NVDA', st: 'NVDA' } };
 var TFM = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000 };
 var BINHOSTS = [['Binance (global mirror)', 'https://data-api.binance.vision'], ['Binance.US', 'https://api.binance.us']];
@@ -197,7 +197,8 @@ function sentimentRead(symKey) {
 
 /* ---------- chart read for the selected symbol / timeframe ---------- */
 function chartRead(symKey, tf, params) {
-  return fetchBars(symKey, tf, 600).then(function (r) {
+  return Promise.all([fetchBars(symKey, tf, 600), consFetch()]).then(function (x) {
+    var r = x[0]; params = Object.assign({}, params, { consensus: consVote(symKey, x[1]) });
     var closed = r.bars.slice(0, -1), res = new E.Engine(closed, params).evaluate(closed.length - 1);
     res.bars = closed.slice(-120).map(function (x) { return { t: x.t, open: x.open, high: x.high, low: x.low, close: x.close, buy: x.buy, sell: x.sell }; });
     res.source = r.source; res.real = r.real;
@@ -206,6 +207,15 @@ function chartRead(symKey, tf, params) {
   });
 }
 
+/* ---------- sentiment consensus (published by the box scanner on this same site - no CORS) ---------- */
+var CONS = { d: null, t: 0 };
+function consFetch() { if (CONS.d && Date.now() - CONS.t < 60000) return Promise.resolve(CONS.d);
+  return jget('sentiment/consensus.json?t=' + Math.floor(Date.now() / 60000), 8000).then(function (d) { CONS.d = d; CONS.t = Date.now(); return d; }).catch(function () { return CONS.d; }); }
+function consVote(symKey, d) { var s = d && d.symbols && d.symbols[symKey]; if (!s) return { vote: 0, why: 'sentiment consensus unavailable' };
+  var age = (Date.now() / 1000 - (d.updated_ts || 0)) / 3600, c = s.counts || {}, base = s.n_live + ' sources: ' + (c.bullish || 0) + ' bull / ' + (c.neutral || 0) + ' neutral / ' + (c.bearish || 0) + ' bear, consensus ' + (s.consensus >= 0 ? '+' : '') + s.consensus.toFixed(2);
+  if (age > 3) return { vote: 0, why: 'sentiment consensus is stale (' + age.toFixed(0) + ' h old) - no vote; ' + base };
+  if (s.n_live < 5) return { vote: 0, why: 'too few live sentiment sources - no vote; ' + base };
+  return { vote: s.vote || 0, why: 'crowd+institution consensus ' + s.stance + '; ' + base }; }
 /* ---------- UI ---------- */
 function usd(x){var a=Math.abs(x);return(x<0?'-':'')+(a>=1e6?'$'+(a/1e6).toFixed(1)+'M':a>=1e3?'$'+(a/1e3).toFixed(0)+'k':'$'+a.toFixed(0))}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
@@ -225,6 +235,35 @@ function readHtml(r){
  return h}
 function mktHtml(r){var m=r.market;if(!m)return'';var st=m.market||m;if(st.open)return'<div class="muted">'+esc(st.label)+'</div>';return'<div class="closed">'+esc(st.label)+'<div class="muted" style="font-weight:400">Read below uses the last closed candles of the previous session - not live.</div></div>'}
 function liqHtml(r){var q=r.liquidity;if(!q||!q.up||!q.down)return q?'<div class="muted">'+esc(q.why)+'</div>':'';var pu=Math.round(q.p_up_first*100);return'<div class="kr"><b>Liquidity magnet</b> &middot; which level first?<br><span class="pos">&#9650; '+px(q.up.price)+'</span> <span class="muted">('+q.up.source+', '+(q.up.pct>=0?'+':'')+q.up.pct.toFixed(2)+'%)</span><br><span class="neg">&#9660; '+px(q.down.price)+'</span> <span class="muted">('+q.down.source+', '+q.down.pct.toFixed(2)+'%)</span><div class="bar"><div style="width:'+pu+'%"></div></div><div class="kv"><span>P(up first) <b>'+pu+'%</b></span><span>P(down first) <b>'+(100-pu)+'%</b></span></div><div class="muted">'+(q.vote>0?'Votes LONG':q.vote<0?'Votes SHORT':'No vote')+' &middot; random-walk odds from distance only</div></div>'}
+/* ---------- sentiment consensus panel (13th vote) ---------- */
+var CONS_GL={inst:'Institutions',crowd:'Crowd / online',pos:'Positioning',odds:'Prediction mkts'};
+function consCol(s){return s>=0.2?'#3fb950':s<=-0.2?'#f85149':'#8b949e'}
+function consGauge(v){var W=260,H=150,cx=130,cy=135,R=110,seg='';
+ function pt(val,r){var a=Math.PI*(1-(val+1)/2);return[cx+r*Math.cos(a),cy-r*Math.sin(a)]}
+ [[-1,-0.2,'#f85149'],[-0.2,0.2,'#6e7681'],[0.2,1,'#3fb950']].forEach(function(z){var a=pt(z[0],R),b=pt(z[1],R);seg+='<path d="M'+a[0].toFixed(1)+' '+a[1].toFixed(1)+' A'+R+' '+R+' 0 0 1 '+b[0].toFixed(1)+' '+b[1].toFixed(1)+'" stroke="'+z[2]+'" stroke-width="18" fill="none" opacity="0.85"/>'});
+ var n=pt(Math.max(-1,Math.min(1,v||0)),R-22);
+ return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:300px;display:block;margin:0 auto">'+seg+'<line x1="'+cx+'" y1="'+cy+'" x2="'+n[0].toFixed(1)+'" y2="'+n[1].toFixed(1)+'" stroke="#e6edf3" stroke-width="5" stroke-linecap="round"/><circle cx="'+cx+'" cy="'+cy+'" r="8" fill="#e6edf3"/>'+
+ '<text x="16" y="'+(H-2)+'" font-size="12" fill="#f85149">BEARISH</text><text x="'+(W-16)+'" y="'+(H-2)+'" font-size="12" fill="#3fb950" text-anchor="end">BULLISH</text></svg>'}
+function consHtml(d,symKey,nVotes){
+ if(!d||!d.symbols)return'<div class="muted">SENTIMENT CONSENSUS</div><div class="err">Consensus data not reachable yet.</div>';
+ var k=symKey.indexOf('BTC')===0?'BTC':symKey,s=d.symbols[k];if(!s)return'<div class="muted">No consensus for '+esc(k)+'</div>';
+ var age=(Date.now()/1000-(d.updated_ts||0))/3600,stale=age>3,c=s.counts||{};
+ var vt=stale||s.n_live<5?'NO VOTE':(s.vote>0?'VOTES LONG':s.vote<0?'VOTES SHORT':'NO VOTE');
+ var h='<div class="muted">SENTIMENT CONSENSUS &middot; vote #'+nVotes+' &middot; '+s.n_live+' live sources</div>'+consGauge(s.consensus)+
+ '<div style="text-align:center;margin-top:-4px"><span style="font-size:30px;font-weight:800;color:'+consCol(s.consensus)+'">'+(s.consensus>=0?'+':'')+s.consensus.toFixed(2)+' '+s.stance.toUpperCase()+'</span><br><b class="'+(vt=='VOTES LONG'?'LONG':vt=='VOTES SHORT'?'SHORT':'muted')+'">'+vt+'</b>'+(stale?' <span class="err">(data '+age.toFixed(1)+'h old)</span>':'')+'</div>'+
+ '<div class="kv" style="justify-content:center;gap:14px"><span class="pos">'+(c.bullish||0)+' bull</span><span class="muted">'+(c.neutral||0)+' neutral</span><span class="neg">'+(c.bearish||0)+' bear</span><span class="muted">spread '+s.dispersion.toFixed(2)+'</span></div>';
+ Object.keys(s.groups||{}).forEach(function(g){var v=s.groups[g],w=Math.abs(v)*50;h+='<div class="kv" style="align-items:center"><span style="width:118px;font-size:13px">'+(CONS_GL[g]||g)+'</span><span style="flex:1;height:10px;background:#21262d;border-radius:5px;position:relative"><span style="position:absolute;top:0;height:10px;border-radius:5px;background:'+consCol(v)+';'+(v>=0?'left:50%':'right:50%')+';width:'+w+'%"></span><span style="position:absolute;left:50%;top:-2px;width:1px;height:14px;background:#8b949e"></span></span><b style="width:44px;text-align:right;font-size:13px;color:'+consCol(v)+'">'+(v>=0?'+':'')+v.toFixed(2)+'</b></div>'});
+ var div=s.sources.filter(function(x){return x.diverging});
+ if(div.length)h+='<div class="kr" style="border:1px solid #d29922"><b style="color:#e3b341">&#9888; Breaking from the pack:</b> '+div.map(function(x){return esc(x.name)+' ('+x.stance+' '+(x.score>=0?'+':'')+x.score.toFixed(2)+' vs others '+(x.others>=0?'+':'')+x.others.toFixed(2)+')'}).join('; ')+'</div>';
+ h+='<div style="display:flex;flex-wrap:wrap;gap:5px;margin:8px 0">'+s.sources.map(function(x){var col=consCol(x.score),op=0.25+0.6*Math.min(1,Math.abs(x.score));
+  return'<span title="'+esc(x.detail)+'" style="font-size:12px;padding:4px 7px;border-radius:8px;background:'+col+Math.round(op*255).toString(16).padStart(2,'0')+';color:#fff;'+(x.diverging?'border:2px solid #e3b341;':'border:1px solid #30363d;')+(x.stale?'opacity:.6;':'')+'">'+(x.diverging?'&#9888; ':'')+esc(x.name.replace(/ \(.*\)/,'').replace('Yahoo Finance analyst consensus','Yahoo consensus'))+' '+(x.score>=0?'+':'')+x.score.toFixed(1)+'</span>'}).join('')+'</div>';
+ var feed=(d.alerts||[]).filter(function(e){return e.symbol==k}).slice(0,8);
+ var IC={DIVERGENCE:['&#9889;','#e3b341','BROKE AWAY'],REJOIN:['&#8617;','#58a6ff','CAME BACK'],STATUS_CHANGE:['&#9679;','#e6edf3','CHANGED'],CONVERGENCE:['&middot;','#8b949e','tightening']};
+ h+='<div class="muted" style="margin-top:6px">RECENT CHANGES &middot; BREAKAWAYS &middot; RETURNS</div>';
+ h+=feed.length?'<ul>'+feed.map(function(e){var ic=IC[e.kind]||['&middot;','#8b949e',''];return'<li style="'+(e.kind=='CONVERGENCE'?'opacity:.6':'')+'"><span style="color:'+ic[1]+'">'+ic[0]+' <b>'+ic[2]+'</b></span> <span class="muted">'+esc(e.time_ct||'')+'</span><br>'+esc(e.summary.slice(0,220))+((e.kind=='DIVERGENCE'||e.kind=='REJOIN')?'<br><i class="muted">Why: '+esc(e.explanation||'being looked into...')+'</i>':'')+'</li>'}).join('')+'</ul>':'<div class="muted">No changes yet since tracking began.</div>';
+ h+='<details><summary>All '+s.n_live+' sources</summary><table>'+s.sources.map(function(x){return'<tr><td>'+(x.diverging?'&#9888; ':'')+'<a style="color:#58a6ff" href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.name)+'</a></td><td style="color:'+consCol(x.score)+'">'+x.stance+' '+(x.score>=0?'+':'')+x.score.toFixed(2)+'</td><td class="muted">'+esc(x.detail.slice(0,160))+'</td></tr>'}).join('')+'</table>'+
+ '<div class="muted">Not available: '+(d.unavailable_sources||[]).map(function(u){return esc(u.name)+' ('+esc(u.why)+')'}).join('; ')+'</div></details>';
+ return h+'<div class="muted">Updated '+esc(d.updated_ct||'')+'. Votes LONG at +0.20, SHORT at -0.20. No backtest shows an edge - treat as context.</div>'}
 function pct(v){return v==null?'-':Math.round(v*100)+'%'}
 function oddsHtml(o){var h='<div class="muted">CROWD ODDS &middot; KALSHI + POLYMARKET &middot; display only</div>',pm=o.polymarket||{},k=o.kalshi||{};
  h+='<b>Polymarket</b> ';if(pm.status=='ok'){h+='<span class="muted">'+esc(pm.title||'')+'</span><table>'+Object.keys(pm.outcomes).map(function(n){return'<tr><td>'+esc(n)+'</td><td><b class="'+(n=='Up'?'pos':n=='Down'?'neg':'')+'">'+pct(pm.outcomes[n])+'</b></td></tr>'}).join('')+'</table>'+(pm.reference_price?'<div class="kv"><span>Polymarket price to beat</span><b>'+(+pm.reference_price).toFixed(2)+'</b></div>':'')}else h+='<span class="muted">'+esc(pm.status||'no market')+'</span>';
@@ -272,6 +311,7 @@ function loadRead() {
   }).catch(function (e) { $('read').innerHTML = '<div class="err">' + esc(e.message) + '<br><span class="muted">Check your connection (turn off VPN) and tap Refresh.</span></div>'; $('dot').style.color = '#f85149'; }).then(function () { busyRead = false; });
 }
 function loadOdds(){return oddsRead(settings.sym).then(function(o){$('odds').innerHTML=oddsHtml(o)}).catch(function(e){$('odds').innerHTML='<div class="err">Odds: '+esc(e.message)+'</div>'})}
+function loadCons(){return consFetch().then(function(d){$('cons').innerHTML=consHtml(d,settings.sym,SYMS[settings.sym].stock?10:13)})}
 function loadSent(){return sentimentRead(settings.sym).then(function(o){$('sent').innerHTML=sentHtml(o)}).catch(function(e){$('sent').innerHTML='<div class="err">Sentiment: '+esc(e.message)+'</div>'})}
 function loadOracle() {
   if (busyOr) return; busyOr = true;
@@ -302,13 +342,14 @@ function stockWindow(symKey) {
 }
 function save() { localStorage.setItem('bp_settings', JSON.stringify(settings)); }
 $('sym').value = settings.sym; $('tf').value = settings.tf; $('grade').value = settings.grade;
-$('sym').onchange = function () { settings.sym = this.value; save(); loadRead(); loadOracle(); loadOdds(); loadSent(); };
+$('sym').onchange = function () { settings.sym = this.value; save(); loadRead(); loadOracle(); loadOdds(); loadSent(); loadCons(); };
 $('tf').onchange = function () { settings.tf = this.value; save(); loadRead(); };
 $('grade').onchange = function () { settings.grade = this.value; save(); loadRead(); loadOracle(); };
-$('refresh').onclick = function () { loadRead(); loadOracle(); loadOdds(); loadSent(); };
+$('refresh').onclick = function () { loadRead(); loadOracle(); loadOdds(); loadSent(); loadCons(); };
 if (!SYMS[settings.sym]) settings.sym = 'BTC';
 (function () { var P = new URLSearchParams(location.search); if (P.get('sym') && SYMS[P.get('sym')]) settings.sym = P.get('sym'); if (P.get('tf')) settings.tf = P.get('tf'); $('sym').value = settings.sym; $('tf').value = settings.tf; })();
-loadRead(); loadOracle(); loadOdds(); loadSent();
+loadRead(); loadOracle(); loadOdds(); loadSent(); loadCons();
+setInterval(function () { if (!document.hidden) loadCons(); }, 120000);
 setInterval(function () { if (!document.hidden) loadOdds(); }, 15000);
 setInterval(function () { if (!document.hidden) loadSent(); }, 60000);
 setInterval(function () { if (!document.hidden) loadOracle(); }, 6000);
