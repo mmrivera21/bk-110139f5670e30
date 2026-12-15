@@ -1,0 +1,10 @@
+{
+  "version": "1.4.5",
+  "sha256": "eb5ceb3ce5cef746215a13b565b60fdbd67032f05c8978e31085ca1dd34f53e0",
+  "size": 228472,
+  "notes": "Renamed to Marco throughout (engine package marco_engine, launcher Marco.bat, feed updates/marco.json); updater ignores a failing source when another answers",
+  "released": "2026-12-15 09:14",
+  "zip_urls": [
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.5.zip"
+  ]
+}
