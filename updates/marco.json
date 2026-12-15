@@ -1,10 +1,10 @@
 {
-  "version": "1.4.5",
-  "sha256": "eb5ceb3ce5cef746215a13b565b60fdbd67032f05c8978e31085ca1dd34f53e0",
-  "size": 228472,
-  "notes": "Renamed to Marco throughout (engine package marco_engine, launcher Marco.bat, feed updates/marco.json); updater ignores a failing source when another answers",
-  "released": "2026-12-15 09:14",
+  "version": "1.4.6",
+  "sha256": "0db6554ae2aab2956d0491d1262475989b2ed54887f2de50e73c8e4d37cd03f8",
+  "size": 234940,
+  "notes": "Symbol picker on /stream: ETH, SOL, XRP and any stock/ETF ticker (same chart and narrator); per-symbol call records",
+  "released": "2026-12-15 09:39",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.5.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.6.zip"
   ]
 }
