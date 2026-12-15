@@ -1,11 +1,11 @@
 {
-  "version": "1.4.3",
-  "sha256": "2f9a32973e2ba22290d7d8954eaf9c5a97c3128e916237e785d4a1368db19bac",
-  "size": 197914,
-  "notes": "Fix: phone PWA showed CLOSED / MARKET CLOSED on NVDA/SPY/QQQ during the regular session (window card when the 15m window's first candle lagged; 15m read when CNBC ran behind). Stocks now stay live while the market is open.",
-  "released": "2026-12-14 10:58",
+  "version": "1.4.4",
+  "sha256": "1ba769937fd34c6c0abdb16af3db9e732388d91462ec8e17c4d9cd717f734275",
+  "size": 226192,
+  "notes": "Stream page (/stream): TikTok-style 9:16 BTC Up/Down paper-call display",
+  "released": "2026-12-15 08:35",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.3.zip",
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.4.zip",
     "https://drive.google.com/uc?export=download&id=1K0ty0meRPlZiTzC7xW_u7kW-SNwJeVfH"
   ]
 }
