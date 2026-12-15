@@ -1,11 +1,10 @@
 {
-  "version": "1.4.4",
-  "sha256": "1ba769937fd34c6c0abdb16af3db9e732388d91462ec8e17c4d9cd717f734275",
-  "size": 226192,
-  "notes": "Stream page (/stream): TikTok-style 9:16 BTC Up/Down paper-call display",
-  "released": "2026-12-15 08:35",
+  "version": "1.4.5",
+  "sha256": "4b8397e3ba7de1794261b01567745fda45f7d7a29d0c09d26a58e270c4908df1",
+  "size": 433387,
+  "notes": "Marco rename: moves this install to the new names and the new update feed",
+  "released": "2026-12-15 09:15",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Bucko-Clone-1.4.4.zip",
-    "https://drive.google.com/uc?export=download&id=1K0ty0meRPlZiTzC7xW_u7kW-SNwJeVfH"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.5-bridge.zip"
   ]
 }
