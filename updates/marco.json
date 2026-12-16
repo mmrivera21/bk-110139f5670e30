@@ -1,10 +1,10 @@
 {
-  "version": "1.4.8",
-  "sha256": "26f07e734fd108b615a1ab2a84870c81623b95f3bf7004446b3314ba3f9de88c",
-  "size": 264005,
-  "notes": "Manual Robinhood crypto orders from the chart: order ticket, confirm dialog on every order, open orders + cancel, kill switch (OFF by default), Robinhood price when keys are present",
-  "released": "2026-12-16 08:30",
+  "version": "1.4.9",
+  "sha256": "07717f8bd9e536c4884812b3ef44887f12af6678b654855da2540c6fc431c95c",
+  "size": 279955,
+  "notes": "Manual Robinhood stock orders (Agentic account) from the chart ticket",
+  "released": "2026-12-16 09:13",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.8.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.9.zip"
   ]
 }
