@@ -1,10 +1,10 @@
 {
-  "version": "1.4.6",
-  "sha256": "0db6554ae2aab2956d0491d1262475989b2ed54887f2de50e73c8e4d37cd03f8",
-  "size": 234940,
-  "notes": "Symbol picker on /stream: ETH, SOL, XRP and any stock/ETF ticker (same chart and narrator); per-symbol call records",
-  "released": "2026-12-15 09:39",
+  "version": "1.4.7",
+  "sha256": "3a74b33de8bb097313142f8eff1a60e0e5dfe89bc6415b1f02b81ce2a7e9778b",
+  "size": 248331,
+  "notes": "Stream layout in the Command Center, Coinbase USD feed, symbol-aware narrator, 1m chart analysis, market-only stream",
+  "released": "2026-12-16 01:45",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.6.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.7.zip"
   ]
 }
