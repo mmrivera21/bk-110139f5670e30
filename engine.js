@@ -1,5 +1,5 @@
-/* Marco phone - analysis engine (client-side port of the Python Marco app, formerly Bucko Clone).
-   Independent re-creation from public descriptions; not Bucko's code. Analysis only, not advice. */
+/* Marco phone - analysis engine (client-side port of the Python Marco app).
+   Independent re-creation from public descriptions. Analysis only, not advice. */
 (function (root) {
   'use strict';
   var DEF = { minGrade: 'B', minEdge: 2, requireVolume: true, requireBias: false, htfMult: 4, spikeMult: 1.8, stopAtr: 1.0, targetAtr: 1.5,
@@ -226,6 +226,6 @@
     return res;
   };
 
-  root.BuckoEngine = root.MarcoEngine = { Engine: Engine, gradeMins: gradeMins, fmtUsd: fmtUsd, f2p: f2p, sessionName: sessionName, DEF: DEF };
-  if (typeof module !== 'undefined') module.exports = root.BuckoEngine;
+  root.MarcoEngine = { Engine: Engine, gradeMins: gradeMins, fmtUsd: fmtUsd, f2p: f2p, sessionName: sessionName, DEF: DEF };
+  if (typeof module !== 'undefined') module.exports = root.MarcoEngine;
 })(typeof window !== 'undefined' ? window : globalThis);

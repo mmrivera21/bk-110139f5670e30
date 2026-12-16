@@ -1,7 +1,7 @@
-/* Marco phone app (formerly Bucko Phone) - runs entirely in the browser. Public market data only, no keys, no accounts, no trades. */
+/* Marco phone app - runs entirely in the browser. Public market data only, no keys, no accounts, no trades. */
 (function () {
 'use strict';
-var E = window.MarcoEngine || window.BuckoEngine, VERSION = '1.4.3';
+var E = window.MarcoEngine, VERSION = '1.4.3';
 var SYMS = { BTC: { bin: 'BTCUSDT', cb: 'BTC-USD', kr: 'XBTUSD', st: 'BTC.X' }, SPY: { stock: true, cnbc: 'SPY', st: 'SPY' }, QQQ: { stock: true, cnbc: 'QQQ', st: 'QQQ' }, NVDA: { stock: true, cnbc: 'NVDA', st: 'NVDA' } };
 var TFM = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000 };
 var BINHOSTS = [['Binance (global mirror)', 'https://data-api.binance.vision'], ['Binance.US', 'https://api.binance.us']];
