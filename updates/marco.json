@@ -1,10 +1,10 @@
 {
-  "version": "1.5.2",
-  "sha256": "1d8ec7cb8622d81d96724104d80ce2eae0a4f71544ba327d0bc3a854c05b803d",
-  "size": 281728,
-  "notes": "New avatar: original chrome robot duck with top hat",
-  "released": "2026-12-16 12:18",
+  "version": "1.5.3",
+  "sha256": "340698193787cb2cf50d50fd4922c41d2328dc8d8182bbec9d86b78d16b5a625",
+  "size": 310484,
+  "notes": "Options trading + rule-based options auto-trader (ships OFF; TEST/LIVE modes, caps, kill switch); fix Robinhood tool names for stock orders",
+  "released": "2026-12-16 14:29",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.2.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.3.zip"
   ]
 }
