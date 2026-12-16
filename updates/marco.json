@@ -1,10 +1,10 @@
 {
-  "version": "1.5.1",
-  "sha256": "f2af84f0f93864b4307a20cd829b95fa7f3fbfcfc12c0503b006cab69ca86681",
-  "size": 280274,
-  "notes": "Muskrat avatar with Santa hat replaces the robot on the Stream and Command Center; phone link says NordVPN Meshnet instead of Tailscale; Bucko references removed from the phone site",
-  "released": "2026-12-16 12:05",
+  "version": "1.5.2",
+  "sha256": "1d8ec7cb8622d81d96724104d80ce2eae0a4f71544ba327d0bc3a854c05b803d",
+  "size": 281728,
+  "notes": "New avatar: original chrome robot duck with top hat",
+  "released": "2026-12-16 12:18",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.1.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.2.zip"
   ]
 }
