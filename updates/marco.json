@@ -1,10 +1,10 @@
 {
-  "version": "1.4.9",
-  "sha256": "07717f8bd9e536c4884812b3ef44887f12af6678b654855da2540c6fc431c95c",
-  "size": 279955,
-  "notes": "Manual Robinhood stock orders (Agentic account) from the chart ticket",
-  "released": "2026-12-16 09:13",
+  "version": "1.5.0",
+  "sha256": "7cc8ad11fe6081478014a0af925ad36730e1ba670b8c6707170a1582f94c101f",
+  "size": 279942,
+  "notes": "Phone link now says NordVPN Meshnet instead of Tailscale; Bucko references removed from the phone site",
+  "released": "2026-12-16 12:03",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.9.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.0.zip"
   ]
 }
