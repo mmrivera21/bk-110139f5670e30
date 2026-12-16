@@ -1,10 +1,10 @@
 {
-  "version": "1.5.3",
-  "sha256": "340698193787cb2cf50d50fd4922c41d2328dc8d8182bbec9d86b78d16b5a625",
-  "size": 310484,
-  "notes": "Options trading + rule-based options auto-trader (ships OFF; TEST/LIVE modes, caps, kill switch); fix Robinhood tool names for stock orders",
-  "released": "2026-12-16 14:29",
+  "version": "1.5.4",
+  "sha256": "c99ff405cc18a34d980d2108e9976845e941c482389a40438e3362f6a4c7d361",
+  "size": 326381,
+  "notes": "Chart trading: right-click chart to buy calls/puts or set draggable stop/target lines on the underlying (engine-watched sell-to-close); shares/crypto limit orders and alert lines from the chart; new Chart stops/targets switch, OFF by default.",
+  "released": "2026-12-16 17:50",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.3.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.4.zip"
   ]
 }
