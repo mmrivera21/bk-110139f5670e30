@@ -1,10 +1,10 @@
 {
-  "version": "1.4.7",
-  "sha256": "3a74b33de8bb097313142f8eff1a60e0e5dfe89bc6415b1f02b81ce2a7e9778b",
-  "size": 248331,
-  "notes": "Stream layout in the Command Center, Coinbase USD feed, symbol-aware narrator, 1m chart analysis, market-only stream",
-  "released": "2026-12-16 01:45",
+  "version": "1.4.8",
+  "sha256": "26f07e734fd108b615a1ab2a84870c81623b95f3bf7004446b3314ba3f9de88c",
+  "size": 264005,
+  "notes": "Manual Robinhood crypto orders from the chart: order ticket, confirm dialog on every order, open orders + cancel, kill switch (OFF by default), Robinhood price when keys are present",
+  "released": "2026-12-16 08:30",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.7.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.4.8.zip"
   ]
 }
