@@ -1,9 +1,9 @@
 {
   "version": "1.5.6",
-  "sha256": "e0763b90bd988d61f205babd0e753cd1c844a10438c94ff921f341374bf1ec30",
-  "size": 338127,
-  "notes": "1.5.6: real-time Coinbase WebSocket order flow (live 15s window synced to the candle), order flow is the dominant CALL/PUT factor, pinned REAL WIN RATE panel on the Command Center, Windows narrator voice fix (MARCO_TTS_OUT)",
-  "released": "2026-12-17 01:50",
+  "sha256": "3bbcc961b1853e688c89426fd0584b7678e534a9e6a6ea1f1250da585420a0cc",
+  "size": 339483,
+  "notes": "1.5.6: real-time Coinbase WebSocket order flow (live 15s window synced to the candle), order flow is the dominant CALL/PUT factor, pinned QUARTERLY REAL WIN RATE panel with historical quarters on the Command Center, Windows narrator voice fix (MARCO_TTS_OUT)",
+  "released": "2026-12-17 01:59",
   "zip_urls": [
     "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.6.zip"
   ]
