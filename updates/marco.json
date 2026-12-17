@@ -1,10 +1,10 @@
 {
-  "version": "1.5.5",
-  "sha256": "0821c3d78fe0ed2727f36761f8098ead5c71339398925ad71d3d35bc87bd7ba0",
-  "size": 330213,
-  "notes": "Restore narrator voice on Command Center, bigger interactive ducky on the chart, fix Trade Settings modal layout with inline Save crypto/stocks buttons, and faster buy-vs-sell order flow refresh (~2 s)",
-  "released": "2026-12-17 01:10",
+  "version": "1.5.6",
+  "sha256": "e0763b90bd988d61f205babd0e753cd1c844a10438c94ff921f341374bf1ec30",
+  "size": 338127,
+  "notes": "1.5.6: real-time Coinbase WebSocket order flow (live 15s window synced to the candle), order flow is the dominant CALL/PUT factor, pinned REAL WIN RATE panel on the Command Center, Windows narrator voice fix (MARCO_TTS_OUT)",
+  "released": "2026-12-17 01:50",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.5.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.6.zip"
   ]
 }
