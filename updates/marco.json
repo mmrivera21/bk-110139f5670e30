@@ -1,10 +1,10 @@
 {
-  "version": "1.5.4",
-  "sha256": "c99ff405cc18a34d980d2108e9976845e941c482389a40438e3362f6a4c7d361",
-  "size": 326381,
-  "notes": "Chart trading: right-click chart to buy calls/puts or set draggable stop/target lines on the underlying (engine-watched sell-to-close); shares/crypto limit orders and alert lines from the chart; new Chart stops/targets switch, OFF by default.",
-  "released": "2026-12-16 17:50",
+  "version": "1.5.5",
+  "sha256": "0821c3d78fe0ed2727f36761f8098ead5c71339398925ad71d3d35bc87bd7ba0",
+  "size": 330213,
+  "notes": "Restore narrator voice on Command Center, bigger interactive ducky on the chart, fix Trade Settings modal layout with inline Save crypto/stocks buttons, and faster buy-vs-sell order flow refresh (~2 s)",
+  "released": "2026-12-17 01:10",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.4.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.5.zip"
   ]
 }
