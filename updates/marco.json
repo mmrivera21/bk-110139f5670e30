@@ -1,10 +1,10 @@
 {
-  "version": "1.5.7",
-  "sha256": "10d2e72b227a3bd24cd749e5543f27d2fda483cf72eac2b82589a9e84df5390b",
-  "size": 1949848,
-  "notes": "1.5.7: Cyber-Wizard Kong animated sprites with math-orb spell and hype mode, dynamic left-side placement, casino countdown audio pack (29 clips), Last 1h + daily win rates and clickable Win Rate History, live CT clock, Kalshi demo shadow logger (shadow-only by default)",
-  "released": "2026-12-17 14:03",
+  "version": "1.5.8",
+  "sha256": "52ae9ac6f6eb1289b7c6f30b4fcff89bbb11e0cd2aeacc928bebfafb33b34cae",
+  "size": 2384787,
+  "notes": "1.5.8: Cherry/Ava female voice for all narration (no male voice), Kong reaction SFX, Cherry win/loss lines, cross-window speech lock so voices never overlap, close question only after 5m/15m closes, automatic play logging for all watched charts",
+  "released": "2026-12-17 15:03",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.7.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.8.zip"
   ]
 }
