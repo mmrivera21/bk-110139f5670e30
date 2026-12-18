@@ -1,10 +1,10 @@
 {
-  "version": "1.5.9",
-  "sha256": "0587711f82d18b4d9ac81fc9ad8440fdb268b971e622be69620a1dabc317d68c",
-  "size": 2394037,
-  "notes": "1.5.9: 100% Cherry voice unification (ElevenLabs Cherry on /api/tts with EmmaNeural fallback, zero speechSynthesis), cross-window speech arbiter so Cherry win/loss & countdown clips always preempt chat narration, boosted & deduped Kong ape SFX, and per-ticker watchlist scorecard (A+ to F rule-follow grading)",
-  "released": "2026-12-17 17:50",
+  "version": "1.5.10",
+  "sha256": "76106a3fc72807081fffd19100d397e72ac885570a7ab9e7be8ce24ef188456c",
+  "size": 31023800,
+  "notes": "1.5.10: 6-track 30-minute Matrix-style chase background music synced to the 5-minute candle clock (climax on the final countdown, byte-range seeking), Music toggle + 0-60% volume slider (default 27.5%) with auto-ducking under Cherry/Kong, separate Play-by-play toggle, and ALL-CAPS direction words like UP spoken as words instead of spelled out",
+  "released": "2026-12-17 19:17",
   "zip_urls": [
-    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.9.zip"
+    "https://mmrivera21.github.io/bk-110139f5670e30/updates/Marco-1.5.10.zip"
   ]
 }
